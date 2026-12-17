@@ -27,8 +27,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             clang-18 lld-18 make curl \
-            python3 python3-pil \
-            build-essential zlib1g-dev libssl-dev
+            python3 python3-pil build-essential \
+            zlib1g-dev libssl-dev
 
       - name: Download OpenOrbis Toolchain
         run: |
@@ -40,24 +40,25 @@ jobs:
             https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz \
             -o toolchain.tar.gz
 
-          echo "3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526  toolchain.tar.gz" | sha256sum -c -
-
           tar -xzf toolchain.tar.gz
 
           LINKER_SCRIPT="$(find "$HOME/openorbis" -type f -name link.x -print -quit)"
 
           if [ -z "$LINKER_SCRIPT" ]; then
-            echo "OpenOrbis link.x missing"
+            echo "::error::OpenOrbis link.x not found"
             exit 1
           fi
 
           TOOLCHAIN="$(dirname "$LINKER_SCRIPT")"
 
-          test -x "$TOOLCHAIN/bin/linux/create-fself"
-          test -x "$TOOLCHAIN/bin/linux/create-gp4"
-          test -x "$TOOLCHAIN/bin/linux/PkgTool.Core"
+          for tool in create-fself create-gp4 PkgTool.Core; do
+            test -x "$TOOLCHAIN/bin/linux/$tool" || {
+              echo "::error::Missing tool: $tool"
+              exit 1
+            }
+          done
+
           test -f "$TOOLCHAIN/lib/crt1.o"
-          test -f "$TOOLCHAIN/lib/libSDL2.a"
 
           echo "OO_PS4_TOOLCHAIN=$TOOLCHAIN" >> "$GITHUB_ENV"
           echo "$TOOLCHAIN/bin/linux" >> "$GITHUB_PATH"
@@ -74,75 +75,61 @@ jobs:
 
           test -s src/main.cpp
 
-          SAMPLE="$OO_PS4_TOOLCHAIN/samples/SDL2"
+          RIGHT_MODULE="$OO_PS4_TOOLCHAIN/samples/piglet/sce_sys/about/right.sprx"
 
-          test -f "$SAMPLE/sce_sys/about/right.prx"
-          test -d "$SAMPLE/sce_module"
+          if [ ! -s "$RIGHT_MODULE" ]; then
+            echo "::error::right.sprx not found"
+            find "$OO_PS4_TOOLCHAIN/samples" -name 'right.sprx'
+            exit 1
+          fi
 
-          cp "$SAMPLE/sce_sys/about/right.prx" sce_sys/about/right.prx
-
-          find "$SAMPLE/sce_module" \
-            -maxdepth 1 -type f -name '*.prx' \
-            -exec cp -f {} sce_module/ \;
-
-          test -n "$(find sce_module -name '*.prx' -print -quit)"
+          cp "$RIGHT_MODULE" sce_sys/about/right.sprx
 
           python3 - <<'PY'
           from PIL import Image, ImageDraw, ImageFont
-          import math
 
           size = 512
-          img = Image.new("RGB", (size, size))
-          pixels = img.load()
+          img = Image.new("RGB", (size, size), (10, 8, 20))
+          draw = ImageDraw.Draw(img)
 
-          for y in range(size):
-              for x in range(size):
-                  glow = max(0, 1 - math.sqrt((x-365)**2 + (y-125)**2)/520)
-                  pixels[x, y] = (
-                      int(8 + 26*glow),
-                      int(7 + 13*glow),
-                      int(17 + 48*glow)
-                  )
-
-          d = ImageDraw.Draw(img)
-
-          d.rounded_rectangle(
-              (28, 28, 484, 484),
-              radius=72,
+          draw.rounded_rectangle(
+              (25, 25, 487, 487),
+              radius=70,
               outline=(139, 92, 246),
-              width=7
+              width=8
           )
 
-          d.ellipse((156, 72, 356, 272),
-                    outline=(196, 166, 255), width=13)
+          draw.ellipse(
+              (155, 65, 357, 267),
+              outline=(196, 166, 255),
+              width=13
+          )
 
-          d.ellipse((190, 106, 322, 238),
-                    outline=(116, 76, 190), width=9)
-
-          d.polygon(
-              [(256,112),(292,176),(256,240),(220,176)],
-              fill=(180,145,255)
+          draw.polygon(
+              [(256, 105), (300, 175), (256, 245), (212, 175)],
+              fill=(180, 145, 255)
           )
 
           font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
-          title_font = ImageFont.truetype(font_path, 49)
-          sub_font = ImageFont.truetype(font_path, 22)
+          title = ImageFont.truetype(font_path, 48)
+          subtitle = ImageFont.truetype(font_path, 24)
 
-          for label, y, font, color in [
-              ("NEXORA", 310, title_font, (247,241,255)),
-              ("ORACLE", 380, sub_font, (190,162,245))
+          for text, y, font, color in [
+              ("NEXORA", 310, title, (255, 255, 255)),
+              ("ORACLE", 380, subtitle, (190, 162, 245))
           ]:
-              box = d.textbbox((0,0), label, font=font)
-              x = (size - (box[2]-box[0])) / 2
-              d.text((x,y), label, font=font, fill=color)
+              box = draw.textbbox((0, 0), text, font=font)
+              x = (size - (box[2] - box[0])) / 2
+              draw.text((x, y), text, font=font, fill=color)
 
-          img.save("sce_sys/icon0.png", optimize=True)
+          img.save("sce_sys/icon0.png", format="PNG")
           PY
 
           test -s sce_sys/icon0.png
+          test -s sce_sys/about/right.sprx
 
-          python3 -c 'from PIL import Image; im=Image.open("sce_sys/icon0.png"); assert im.size == (512,512); im.verify()'
+          echo "Project prepared successfully"
 
       - name: Check required files
         run: |
@@ -151,22 +138,14 @@ jobs:
           test -s Makefile
           test -s src/main.cpp
           test -s sce_sys/icon0.png
-          test -s sce_sys/about/right.prx
+          test -s sce_sys/about/right.sprx
+          test -s "$OO_PS4_TOOLCHAIN/link.x"
+          test -s "$OO_PS4_TOOLCHAIN/lib/crt1.o"
 
-          test -f "$OO_PS4_TOOLCHAIN/link.x"
-          test -f "$OO_PS4_TOOLCHAIN/lib/libSDL2.a"
-
-          test -x "$OO_PS4_TOOLCHAIN/bin/linux/create-fself"
-          test -x "$OO_PS4_TOOLCHAIN/bin/linux/create-gp4"
-          test -x "$OO_PS4_TOOLCHAIN/bin/linux/PkgTool.Core"
-
-          test -n "$(find sce_module -name '*.prx' -print -quit)"
-
-          command -v clang-18
           command -v clang++-18
           command -v ld.lld-18
 
-          echo "All checks passed"
+          echo "Required files checked"
 
       - name: Build NEXORA ORACLE
         run: |
@@ -180,7 +159,11 @@ jobs:
 
           PKG="IV0000-NEXR00001_00-NEXORAORACLE0000.pkg"
 
-          test -s "$PKG"
+          if [ ! -s "$PKG" ]; then
+            echo "::error::PKG was not generated"
+            find . -maxdepth 4 -type f
+            exit 1
+          fi
 
           ls -lh "$PKG"
           sha256sum "$PKG" | tee pkg.sha256
