@@ -1,0 +1,23 @@
+[
+  {
+    "id": "margit",
+    "name_ar": "مارغيت، نذير السقوط",
+    "name_en": "Margit, the Fell Omen",
+    "category": "boss",
+    "summary_ar": "زعيم يواجه اللاعب قرب قلعة ستورمفيل."
+  },
+  {
+    "id": "godrick",
+    "name_ar": "غودريك المطعّم",
+    "name_en": "Godrick the Grafted",
+    "category": "boss",
+    "summary_ar": "أحد حاملي الشظايا وحاكم قلعة ستورمفيل."
+  },
+  {
+    "id": "radahn",
+    "name_ar": "رادان، رعب النجوم",
+    "name_en": "Starscourge Radahn",
+    "category": "boss",
+    "summary_ar": "محارب أسطوري مرتبط بمهرجان رادان والنجوم."
+  }
+]

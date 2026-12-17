@@ -1,0 +1,14 @@
+[
+  {
+    "id": "limgrave",
+    "name_ar": "ليمغريف",
+    "name_en": "Limgrave",
+    "summary_ar": "منطقة البداية في الأراضي الوسطى."
+  },
+  {
+    "id": "stormveil",
+    "name_ar": "قلعة ستورمفيل",
+    "name_en": "Stormveil Castle",
+    "summary_ar": "قلعة رئيسية تقع في منطقة ليمغريف."
+  }
+]

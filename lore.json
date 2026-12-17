@@ -1,0 +1,14 @@
+[
+  {
+    "id": "great-rune",
+    "name_ar": "الرون العظيم",
+    "name_en": "Great Rune",
+    "summary_ar": "شظايا ذات قوة خاصة ترتبط بالخاتم."
+  },
+  {
+    "id": "grace",
+    "name_ar": "النعمة",
+    "name_en": "Sites of Grace",
+    "summary_ar": "نقاط استراحة وإرشاد في العالم."
+  }
+]
