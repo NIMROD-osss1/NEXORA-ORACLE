@@ -1,3 +1,4 @@
+
 name: Build PS4 Homebrew PKG
 
 on:
@@ -5,59 +6,146 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build-pkg:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install LLVM 18 and build tools
+      - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-18 lld-18 make curl build-essential
+          sudo apt-get install -y clang-18 lld-18 make curl build-essential python3-pil
+
           mkdir -p "$HOME/bin"
           ln -sf /usr/bin/clang-18 "$HOME/bin/clang"
           ln -sf /usr/bin/clang++-18 "$HOME/bin/clang++"
           ln -sf /usr/bin/lld-18 "$HOME/bin/ld.lld"
           echo "$HOME/bin" >> "$GITHUB_PATH"
 
-      - name: Download OpenOrbis PS4 Toolchain v0.5.4
+      - name: Download OpenOrbis Toolchain
         run: |
-          curl -L -o toolchain.tar.gz https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz
+          set -euo pipefail
+
+          curl -fL --retry 3 -o toolchain.tar.gz \
+            https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz
+
           sudo mkdir -p /opt/openorbis
           sudo tar -xzf toolchain.tar.gz -C /opt/openorbis
-          rm toolchain.tar.gz
+
           echo "OO_PS4_TOOLCHAIN=/opt/openorbis/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
 
-      - name: Fix folder structure and copy modules
+      - name: Prepare PS4 files
         run: |
-          mkdir -p src pkg/sce_sys pkg/sce_module
-          if [ -f main.cpp ] && [ ! -f src/main.cpp ]; then mv main.cpp src/main.cpp; fi
-          if [ -f icon0.png ] && [ ! -f pkg/sce_sys/icon0.png ]; then mv icon0.png pkg/sce_sys/icon0.png; fi
-          LIBC_PRX=$(find "$OO_PS4_TOOLCHAIN" -name "libc.prx" | head -n 1)
-          FIOS_PRX=$(find "$OO_PS4_TOOLCHAIN" -name "libSceFios2.prx" | head -n 1)
-          cp "$LIBC_PRX" pkg/sce_module/libc.prx
-          cp "$FIOS_PRX" pkg/sce_module/libSceFios2.prx
+          set -euo pipefail
 
-      - name: Build OpenSSL 1.1 for PkgTool.Core
+          mkdir -p src sce_sys/about sce_module
+
+          if [ -f main.cpp ] && [ ! -f src/main.cpp ]; then
+            mv main.cpp src/main.cpp
+          fi
+
+          test -s src/main.cpp
+
+          SAMPLE="$OO_PS4_TOOLCHAIN/samples/SDL2"
+
+          test -d "$SAMPLE"
+
+          cp "$SAMPLE/sce_module/libc.prx" sce_module/
+          cp "$SAMPLE/sce_module/libSceFios2.prx" sce_module/
+          cp "$SAMPLE/sce_sys/about/right.sprx" sce_sys/about/
+
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw
+
+          image = Image.new("RGB", (512, 512), (10, 8, 18))
+          draw = ImageDraw.Draw(image)
+
+          draw.ellipse(
+              (72, 54, 440, 422),
+              outline=(154, 112, 240),
+              width=14
+          )
+
+          draw.ellipse(
+              (132, 114, 380, 362),
+              outline=(88, 58, 145),
+              width=6
+          )
+
+          draw.polygon(
+              [(256, 104), (326, 238), (256, 372), (186, 238)],
+              fill=(48, 30, 78)
+          )
+
+          draw.text(
+              (126, 454),
+              "NEXORA ORACLE",
+              fill=(238, 230, 255)
+          )
+
+          image.save("sce_sys/icon0.png")
+          PY
+
+          test -s sce_sys/icon0.png
+          test -s sce_sys/about/right.sprx
+          test -s sce_module/libc.prx
+          test -s sce_module/libSceFios2.prx
+
+      - name: Build OpenSSL 1.1
         run: |
-          curl -L -o openssl.tar.gz https://www.openssl.org/source/openssl-1.1.1w.tar.gz
+          set -euo pipefail
+
+          curl -fL -o openssl.tar.gz \
+            https://www.openssl.org/source/openssl-1.1.1w.tar.gz
+
           tar -xzf openssl.tar.gz
           cd openssl-1.1.1w
-          ./Configure --prefix="$HOME/openssl1.1" --openssldir="$HOME/openssl1.1/ssl" shared no-tests linux-x86_64
+
+          ./Configure \
+            --prefix="$HOME/openssl1.1" \
+            --openssldir="$HOME/openssl1.1/ssl" \
+            shared no-tests linux-x86_64
+
           make -j"$(nproc)"
+
           mkdir -p "$HOME/openssl1.1/lib"
+
           cp libssl.so.1.1 libcrypto.so.1.1 "$HOME/openssl1.1/lib/"
+
           echo "LD_LIBRARY_PATH=$HOME/openssl1.1/lib:$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
           echo "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1" >> "$GITHUB_ENV"
 
-      - name: Build PKG
-        run: make
+      - name: Verify files
+        run: |
+          set -euo pipefail
 
-      - name: Upload PKG Artifact
+          test -s Makefile
+          test -s src/main.cpp
+          test -s sce_sys/icon0.png
+          test -s sce_sys/about/right.sprx
+          test -s sce_module/libc.prx
+          test -s sce_module/libSceFios2.prx
+
+      - name: Build PKG
+        run: |
+          set -euo pipefail
+
+          make clean
+          make -j2
+
+          test -s IV0000-NEXR00001_00-NEXORAORACLE0000.pkg
+
+      - name: Upload PKG
         uses: actions/upload-artifact@v4
         with:
-          name: ps4-homebrew-pkg
-          path: "*.pkg"
+          name: NEXORA-ORACLE-PS4-PKG
+          path: IV0000-NEXR00001_00-NEXORAORACLE0000.pkg
           if-no-files-found: error
+          retention-days: 14
