@@ -1,0 +1,12 @@
+NEXORA ORACLE - PATCH FILES
+
+Replace these two files in your repository, keeping their exact paths:
+1) .github/workflows/build.yml
+2) Makefile
+
+Do not delete main.cpp, app.js, index.html, style.css, or the JSON data files.
+The workflow moves main.cpp into src/main.cpp automatically and creates sce_sys/icon0.png.
+Then commit the changes and run GitHub Actions > NEXORA ORACLE - PS4 PKG > Run workflow.
+
+The workflow verifies the official OpenOrbis v0.5.4 release asset using its published SHA-256.
+A green workflow and uploaded artifact confirms package creation in CI, but the PKG still needs testing on the target PS4/homebrew environment.
