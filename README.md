@@ -1,33 +1,18 @@
-# NEXORA ORACLE — Starter Project
+# NEXORA ORACLE — PS4 Homebrew
 
-نسخة البداية لمشروع موسوعة ألعاب عربية تعمل دون إنترنت، واللعبة الأولى هي Elden Ring.
+This repository includes a browser prototype and an initial native PS4 SDL2 application shell.
 
-## ما الموجود؟
-- `prototype/`: نموذج واجهة تفاعلية يعمل محلياً في متصفح الهاتف/الكمبيوتر.
-- `data/elden_ring/`: بيانات عربية أولية بصيغة JSON.
-- `native/`: نقطة بداية للنسخة الأصلية على PS4.
-- `assets/`: مكان الأيقونات والخلفيات والخطوط.
+## Build a PKG with GitHub Actions
 
-## الحالة الحالية
-هذه **نسخة تأسيسية/Prototype وليست PKG جاهزة للتثبيت**. لم يتم بناء `eboot.bin` أو ملف PKG بعد؛ ذلك يحتاج بيئة OpenOrbis المناسبة واختباراً على جهاز PS4 متوافق.
+1. Upload/merge these files into the repository, preserving their paths.
+2. Open the **Actions** tab.
+3. Select **NEXORA ORACLE - PS4 PKG** and choose **Run workflow**.
+4. After a successful run, download the artifact **NEXORA-ORACLE-PS4-PKG**.
 
-## تجربة النموذج على Android
-1. فك ضغط الملف.
-2. افتح `prototype/index.html` من مدير الملفات باستخدام متصفح.
-3. جرّب البحث بالعربية والتنقل بين الأقسام. يعمل النموذج محلياً ولا يحتاج إنترنت بعد فك الضغط.
+Expected package: `IV0000-NEXR00001_00-NEXORAORACLE0000.pkg`
 
-## بنية التطوير الأصلية
-المسار المقترح للنسخة الأصلية هو C++ مع SDL2 على OpenOrbis PS4 Toolchain. راجع مستودع OpenOrbis الرسمي:
-https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain
+## Current scope
 
-اقرأ تعليمات التثبيت ومتطلبات clang/lld ومتغير `OO_PS4_TOOLCHAIN` قبل البناء. لا يمكن ضمان توافق ملف واحد مع كل إصدارات النظام المعدّلة؛ سنفصل منطق التطبيق عن طبقة المنصة ونختبر على إصدارات متعددة.
+The native screen is a graphical shell with basic controller navigation. It is not yet the completed Arabic encyclopedia. Arabic shaping, right-to-left text rendering, full data browsing, and testing on the target PS4 environment remain future work.
 
-## الخطوات التالية
-1. توسيع قاعدة بيانات Elden Ring بمحتوى عربي أصلي.
-2. إكمال التنقل والبحث والفلاتر.
-3. نقل الواجهة إلى تطبيق SDL2 أصلي.
-4. إعداد ملفات SFO/GP4 وحزمة PKG عبر أدوات OpenOrbis.
-5. اختبار التشغيل والتحكم والحفظ على أجهزة متوافقة.
-
-## ملاحظة الحقوق
-NEXORA ORACLE مشروع مستقل غير تابع لـ FromSoftware أو Bandai Namco. أضف فقط مواد وصوراً تملك حق استخدامها.
+A successful CI build proves that the workflow generated a package artifact; it does not guarantee compatibility with every firmware or homebrew setup.
